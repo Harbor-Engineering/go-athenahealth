@@ -364,15 +364,16 @@ type ChangedLabResult struct {
 	ObservationDateTime  string `json:"observationdatetime"`
 	OrderType            string `json:"ordertype"`
 	OriginalFilename     string `json:"originalfilename"`
-	PatientID            int    `json:"patientid"`
-	PatientNote          string `json:"patientnote"`
-	Priority             string `json:"priority"`
-	ProviderID           int    `json:"providerid"`
-	ReportStatus         string `json:"reportstatus"`
-	ResultStatus         string `json:"resultstatus"`
-	Status               string `json:"status"`
-	Subject              string `json:"subject"`
-	TieToOrderID         int    `json:"tietoorderid"`
+	PatientID               int    `json:"patientid"`
+	PatientNote             string `json:"patientnote"`
+	PortalPublishedDateTime string `json:"portalpublisheddatetime"`
+	Priority                string `json:"priority"`
+	ProviderID              int    `json:"providerid"`
+	ReportStatus            string `json:"reportstatus"`
+	ResultStatus            string `json:"resultstatus"`
+	Status                  string `json:"status"`
+	Subject                 string `json:"subject"`
+	TieToOrderID            int    `json:"tietoorderid"`
 }
 
 type listChangedLabResultsResponse struct {
