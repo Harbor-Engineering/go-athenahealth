@@ -72,6 +72,9 @@ type Client interface {
 	ListLabResults(ctx context.Context, patientID string, departmentID string, opts *ListLabResultsOptions) (*ListLabResultsResult, error)
 	ListChangedLabResults(ctx context.Context, opts *ListChangedLabResultsOptions) (*ListChangedLabResultsResult, error)
 
+	// Patient Imaging Results
+	ListChangedImagingResults(ctx context.Context, opts *ListChangedImagingResultsOptions) (*ListChangedImagingResultsResult, error)
+
 	// Health history
 	ListSocialHistoryTemplates(context.Context) ([]*SocialHistoryTemplate, error)
 	GetPatientSocialHistory(ctx context.Context, patientID string, opts *GetPatientSocialHistoryOptions) (*GetPatientSocialHistoryResponse, error)

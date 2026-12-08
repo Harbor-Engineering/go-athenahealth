@@ -13,11 +13,20 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v2
+      # Pin Go to match go.mod. Without this, golangci-lint-action installs the
+      # runner's latest Go and typecheck fails on existing redis packages.
+      - name: setup go
+        uses: actions/setup-go@v2
+        with:
+          go-version: '1.22'
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v2
         with:
           version: latest
+          skip-go-installation: true
           args: --timeout=5m --tests=false
+
+
   test:
     name: unit tests
     runs-on: ubuntu-latest
