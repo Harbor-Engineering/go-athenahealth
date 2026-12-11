@@ -39,6 +39,7 @@ type Client interface {
 	AddPatientCaseDocument(ctx context.Context, patientID string, opts *AddPatientCaseDocumentOptions) (int, error)
 	DeleteClinicalDocument(ctx context.Context, patientID string, clinicalDocumentID string) (*DeleteClinicalDocumentResponse, error)
 	GetDocument(ctx context.Context, patientID, documentClass, documentID string) (*Document, error)
+	GetDocumentXML(ctx context.Context, patientID, documentID string) (string, error)
 	GetDocumentPage(ctx context.Context, pageHref string) (io.ReadCloser, string, error)
 
 	// Patient Custom Fields
