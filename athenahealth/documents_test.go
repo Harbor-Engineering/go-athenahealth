@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -412,3 +414,118 @@ func TestHTTPClient_ListChangedPatientCases(t *testing.T) {
 	assert.Len(patientCases, res.Pagination.TotalCount)
 }
 
+func TestHTTPClient_GetDocumentXML(t *testing.T) {
+	// Synthetic C-CDA fragment with escaped quotes, newlines, angle brackets and non-ASCII.
+	const wantXML = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ClinicalDocument xmlns=\"urn:hl7-org:v3\">\n  <title>Caf\u00e9 \u2013 R&amp;D \"quoted\" 1 &lt; 2</title>\n</ClinicalDocument>"
+
+	const wantPath = "/patients/123/documents/clinicaldocument/101/xml"
+
+	tests := []struct {
+		name         string
+		patientID    string
+		documentID   string
+		status       int
+		body         string
+		wantXML      string
+		wantNotFound bool
+		wantErr      bool
+		wantNoCall   bool
+	}{
+		{
+			name:       "decodes the JSON-encoded xml field",
+			patientID:  "123",
+			documentID: "101",
+			status:     http.StatusOK,
+			wantXML:    wantXML,
+		},
+		{
+			name:         "404 maps to ErrNotFound",
+			patientID:    "123",
+			documentID:   "101",
+			status:       http.StatusNotFound,
+			body:         `{"error":"Not found","detailedmessage":"The document has no valid XML for it."}`,
+			wantNotFound: true,
+			wantErr:      true,
+		},
+		{
+			name:         "200 with empty xml maps to ErrNotFound",
+			patientID:    "123",
+			documentID:   "101",
+			status:       http.StatusOK,
+			body:         `{"xml":""}`,
+			wantNotFound: true,
+			wantErr:      true,
+		},
+		{
+			name:         "200 with missing xml field maps to ErrNotFound",
+			patientID:    "123",
+			documentID:   "101",
+			status:       http.StatusOK,
+			body:         `{}`,
+			wantNotFound: true,
+			wantErr:      true,
+		},
+		{
+			name:       "500 is a plain error, not ErrNotFound",
+			patientID:  "123",
+			documentID: "101",
+			status:     http.StatusInternalServerError,
+			body:       `{"error":"boom"}`,
+			wantErr:    true,
+		},
+		{
+			name:       "missing patientID",
+			documentID: "101",
+			wantErr:    true,
+			wantNoCall: true,
+		},
+		{
+			name:       "missing documentID",
+			patientID:  "123",
+			wantErr:    true,
+			wantNoCall: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert := assert.New(t)
+
+			called := false
+			h := func(w http.ResponseWriter, r *http.Request) {
+				called = true
+				assert.Equal(http.MethodGet, r.Method)
+				assert.Equal(wantPath, r.URL.Path)
+
+				body := tt.body
+				if body == "" {
+					b, err := json.Marshal(map[string]string{"xml": wantXML})
+					assert.NoError(err)
+					body = string(b)
+				}
+
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				w.Write([]byte(body))
+			}
+
+			athenaClient, ts := testClient(h)
+			defer ts.Close()
+
+			got, err := athenaClient.GetDocumentXML(context.Background(), tt.patientID, tt.documentID)
+
+			assert.Equal(!tt.wantNoCall, called)
+
+			if tt.wantErr {
+				assert.Error(err)
+				assert.Empty(got)
+				assert.Equal(tt.wantNotFound, errors.Is(err, ErrNotFound))
+
+				return
+			}
+
+			assert.NoError(err)
+			assert.Equal(tt.wantXML, got)
+		})
+	}
+}

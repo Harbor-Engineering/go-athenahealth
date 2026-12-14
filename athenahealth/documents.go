@@ -940,6 +940,35 @@ func (h *HTTPClient) GetDocument(ctx context.Context, patientID, documentClass, 
 	return &(*out)[0], nil
 }
 
+type documentXMLResponse struct {
+	XML string `json:"xml"`
+}
+
+// GetDocumentXML - Get the XML (e.g. C-CDA) of a clinical document
+//
+// GET /v1/{practiceid}/patients/{patientid}/documents/clinicaldocument/{documentid}/xml
+//
+// The response is JSON {"xml": "<JSON-encoded XML>"}, not raw XML; this returns the decoded string.
+// A 404 (Athena returns it when the document has no valid XML) and a 200 with an empty xml field
+// both satisfy errors.Is(err, ErrNotFound).
+func (h *HTTPClient) GetDocumentXML(ctx context.Context, patientID, documentID string) (string, error) {
+	if patientID == "" || documentID == "" {
+		return "", fmt.Errorf("patientID and documentID are required")
+	}
+
+	out := &documentXMLResponse{}
+	_, err := h.Get(ctx, fmt.Sprintf("/patients/%s/documents/clinicaldocument/%s/xml", patientID, documentID), nil, out)
+	if err != nil {
+		return "", err
+	}
+
+	if out.XML == "" {
+		return "", fmt.Errorf("document has no xml: %w", ErrNotFound)
+	}
+
+	return out.XML, nil
+}
+
 // GetDocumentPage - Get the raw content (image/PDF) of a document page
 //
 // GET {pageHref}
