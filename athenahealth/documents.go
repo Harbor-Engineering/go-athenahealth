@@ -907,15 +907,22 @@ type Document struct {
 // providerid and documenttypeid as numbers, while imagingresult does the reverse.
 func (d *Document) UnmarshalJSON(data []byte) error {
 	type documentAlias Document
-	var response struct {
+	// The ID fields are seeded from d so that absent or null keys leave them unchanged.
+	response := struct {
 		*documentAlias
 		DepartmentID       flexibleString `json:"departmentid"`
 		ProviderID         flexibleInt    `json:"providerid"`
 		ClinicalProviderID flexibleInt    `json:"clinicalproviderid"`
 		ClinicalDocumentID flexibleInt    `json:"clinicaldocumentid"`
 		DocumentTypeID     flexibleInt    `json:"documenttypeid"`
+	}{
+		documentAlias:      (*documentAlias)(d),
+		DepartmentID:       flexibleString(d.DepartmentID),
+		ProviderID:         flexibleInt(d.ProviderID),
+		ClinicalProviderID: flexibleInt(d.ClinicalProviderID),
+		ClinicalDocumentID: flexibleInt(d.ClinicalDocumentID),
+		DocumentTypeID:     flexibleInt(d.DocumentTypeID),
 	}
-	response.documentAlias = (*documentAlias)(d)
 	if err := json.Unmarshal(data, &response); err != nil {
 		return err
 	}
@@ -961,6 +968,7 @@ func (f *flexibleInt) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if s == "" {
+		*f = 0
 		return nil
 	}
 	n, err := strconv.Atoi(string(s))

@@ -79,6 +79,28 @@ func TestDocument_UnmarshalJSON_IDs(t *testing.T) {
 	}
 }
 
+func TestDocument_UnmarshalJSON_PreservesIDsWhenAbsentOrNull(t *testing.T) {
+	existing := Document{DepartmentID: "21", ProviderID: 1, ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}
+
+	tests := []struct {
+		name     string
+		response string
+		want     Document
+	}{
+		{name: "absent", response: `{"status":"CLOSED"}`, want: Document{Status: "CLOSED", DepartmentID: "21", ProviderID: 1, ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}},
+		{name: "null", response: `{"departmentid":null,"providerid":null,"clinicalproviderid":null,"clinicaldocumentid":null,"documenttypeid":null}`, want: existing},
+		{name: "empty string clears", response: `{"departmentid":"","providerid":""}`, want: Document{ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			document := existing
+			assert.NoError(t, json.Unmarshal([]byte(tt.response), &document))
+			assert.Equal(t, tt.want, document)
+		})
+	}
+}
+
 func TestDocument_UnmarshalJSON_KeepsOtherFields(t *testing.T) {
 	var document Document
 	err := json.Unmarshal([]byte(`{"status":"CLOSED","providerid":"7","pages":[{"pageid":"1","pageordering":1}]}`), &document)
