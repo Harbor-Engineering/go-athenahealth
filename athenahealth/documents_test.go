@@ -42,6 +42,74 @@ func TestHTTPClient_ListAdminDocuments(t *testing.T) {
 	assert.NoError(err)
 }
 
+func TestDocument_UnmarshalJSON_IDs(t *testing.T) {
+	tests := []struct {
+		name     string
+		response string
+		want     Document
+		wantErr  bool
+	}{
+		{
+			name:     "clinicaldocument shape",
+			response: `{"departmentid":"21","providerid":123,"clinicalproviderid":456,"clinicaldocumentid":789,"documenttypeid":186001}`,
+			want:     Document{DepartmentID: "21", ProviderID: 123, ClinicalProviderID: 456, ClinicalDocumentID: 789, DocumentTypeID: 186001},
+		},
+		{
+			name:     "imagingresult shape",
+			response: `{"departmentid":21,"providerid":"123","documenttypeid":"186001"}`,
+			want:     Document{DepartmentID: "21", ProviderID: 123, DocumentTypeID: 186001},
+		},
+		{name: "large departmentid number", response: `{"departmentid":12345678901234567890}`, want: Document{DepartmentID: "12345678901234567890"}},
+		{name: "null and empty", response: `{"departmentid":null,"providerid":""}`, want: Document{}},
+		{name: "boolean departmentid is invalid", response: `{"departmentid":true}`, wantErr: true},
+		{name: "non-numeric providerid is invalid", response: `{"providerid":"abc"}`, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var document Document
+			err := json.Unmarshal([]byte(tt.response), &document)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("json.Unmarshal() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !tt.wantErr {
+				assert.Equal(t, tt.want, document)
+			}
+		})
+	}
+}
+
+func TestDocument_UnmarshalJSON_PreservesIDsWhenAbsentOrNull(t *testing.T) {
+	existing := Document{DepartmentID: "21", ProviderID: 1, ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}
+
+	tests := []struct {
+		name     string
+		response string
+		want     Document
+	}{
+		{name: "absent", response: `{"status":"CLOSED"}`, want: Document{Status: "CLOSED", DepartmentID: "21", ProviderID: 1, ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}},
+		{name: "null", response: `{"departmentid":null,"providerid":null,"clinicalproviderid":null,"clinicaldocumentid":null,"documenttypeid":null}`, want: existing},
+		{name: "empty string clears", response: `{"departmentid":"","providerid":""}`, want: Document{ClinicalProviderID: 2, ClinicalDocumentID: 3, DocumentTypeID: 4}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			document := existing
+			assert.NoError(t, json.Unmarshal([]byte(tt.response), &document))
+			assert.Equal(t, tt.want, document)
+		})
+	}
+}
+
+func TestDocument_UnmarshalJSON_KeepsOtherFields(t *testing.T) {
+	var document Document
+	err := json.Unmarshal([]byte(`{"status":"CLOSED","providerid":"7","pages":[{"pageid":"1","pageordering":1}]}`), &document)
+	assert.NoError(t, err)
+	assert.Equal(t, "CLOSED", document.Status)
+	assert.Equal(t, 7, document.ProviderID)
+	assert.Len(t, document.Pages, 1)
+}
+
 func TestHTTPClient_AddDocument(t *testing.T) {
 	assert := assert.New(t)
 

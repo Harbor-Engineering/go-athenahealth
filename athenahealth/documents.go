@@ -3,6 +3,7 @@ package athenahealth
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -899,6 +900,83 @@ type Document struct {
 	// Document content
 	OriginalDocument *DocumentAsset `json:"originaldocument,omitempty"`
 	Pages            []DocumentPage `json:"pages,omitempty"`
+}
+
+// UnmarshalJSON accepts IDs as either JSON strings or numbers. The single-document
+// endpoints disagree by class: clinicaldocument sends departmentid as a string and
+// providerid and documenttypeid as numbers, while imagingresult does the reverse.
+func (d *Document) UnmarshalJSON(data []byte) error {
+	type documentAlias Document
+	// The ID fields are seeded from d so that absent or null keys leave them unchanged.
+	response := struct {
+		*documentAlias
+		DepartmentID       flexibleString `json:"departmentid"`
+		ProviderID         flexibleInt    `json:"providerid"`
+		ClinicalProviderID flexibleInt    `json:"clinicalproviderid"`
+		ClinicalDocumentID flexibleInt    `json:"clinicaldocumentid"`
+		DocumentTypeID     flexibleInt    `json:"documenttypeid"`
+	}{
+		documentAlias:      (*documentAlias)(d),
+		DepartmentID:       flexibleString(d.DepartmentID),
+		ProviderID:         flexibleInt(d.ProviderID),
+		ClinicalProviderID: flexibleInt(d.ClinicalProviderID),
+		ClinicalDocumentID: flexibleInt(d.ClinicalDocumentID),
+		DocumentTypeID:     flexibleInt(d.DocumentTypeID),
+	}
+	if err := json.Unmarshal(data, &response); err != nil {
+		return err
+	}
+
+	d.DepartmentID = string(response.DepartmentID)
+	d.ProviderID = int(response.ProviderID)
+	d.ClinicalProviderID = int(response.ClinicalProviderID)
+	d.ClinicalDocumentID = int(response.ClinicalDocumentID)
+	d.DocumentTypeID = int(response.DocumentTypeID)
+	return nil
+}
+
+// flexibleString decodes a JSON string or number into its string form.
+type flexibleString string
+
+func (f *flexibleString) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(data, &s); err == nil {
+		*f = flexibleString(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(data, &n); err != nil {
+		return fmt.Errorf("expected string or number, got %s", data)
+	}
+	*f = flexibleString(n.String())
+	return nil
+}
+
+// flexibleInt decodes a JSON number or a numeric string into an int. An empty
+// string decodes to zero.
+type flexibleInt int
+
+func (f *flexibleInt) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	var s flexibleString
+	if err := s.UnmarshalJSON(data); err != nil {
+		return err
+	}
+	if s == "" {
+		*f = 0
+		return nil
+	}
+	n, err := strconv.Atoi(string(s))
+	if err != nil {
+		return fmt.Errorf("expected integer, got %s", data)
+	}
+	*f = flexibleInt(n)
+	return nil
 }
 
 type documentsApiResponse []Document
