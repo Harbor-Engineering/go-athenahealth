@@ -42,17 +42,27 @@ func TestHTTPClient_ListAdminDocuments(t *testing.T) {
 	assert.NoError(err)
 }
 
-func TestDocument_UnmarshalJSON_DepartmentID(t *testing.T) {
+func TestDocument_UnmarshalJSON_IDs(t *testing.T) {
 	tests := []struct {
 		name     string
 		response string
-		wantID   string
+		want     Document
 		wantErr  bool
 	}{
-		{name: "string", response: `{"departmentid":"123"}`, wantID: "123"},
-		{name: "number", response: `{"departmentid":123}`, wantID: "123"},
-		{name: "large number", response: `{"departmentid":12345678901234567890}`, wantID: "12345678901234567890"},
-		{name: "boolean is invalid", response: `{"departmentid":true}`, wantErr: true},
+		{
+			name:     "clinicaldocument shape",
+			response: `{"departmentid":"21","providerid":123,"clinicalproviderid":456,"clinicaldocumentid":789,"documenttypeid":186001}`,
+			want:     Document{DepartmentID: "21", ProviderID: 123, ClinicalProviderID: 456, ClinicalDocumentID: 789, DocumentTypeID: 186001},
+		},
+		{
+			name:     "imagingresult shape",
+			response: `{"departmentid":21,"providerid":"123","documenttypeid":"186001"}`,
+			want:     Document{DepartmentID: "21", ProviderID: 123, DocumentTypeID: 186001},
+		},
+		{name: "large departmentid number", response: `{"departmentid":12345678901234567890}`, want: Document{DepartmentID: "12345678901234567890"}},
+		{name: "null and empty", response: `{"departmentid":null,"providerid":""}`, want: Document{}},
+		{name: "boolean departmentid is invalid", response: `{"departmentid":true}`, wantErr: true},
+		{name: "non-numeric providerid is invalid", response: `{"providerid":"abc"}`, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -62,11 +72,20 @@ func TestDocument_UnmarshalJSON_DepartmentID(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("json.Unmarshal() error = %v, wantErr %v", err, tt.wantErr)
 			}
-			if document.DepartmentID != tt.wantID {
-				t.Errorf("DepartmentID = %q, want %q", document.DepartmentID, tt.wantID)
+			if !tt.wantErr {
+				assert.Equal(t, tt.want, document)
 			}
 		})
 	}
+}
+
+func TestDocument_UnmarshalJSON_KeepsOtherFields(t *testing.T) {
+	var document Document
+	err := json.Unmarshal([]byte(`{"status":"CLOSED","providerid":"7","pages":[{"pageid":"1","pageordering":1}]}`), &document)
+	assert.NoError(t, err)
+	assert.Equal(t, "CLOSED", document.Status)
+	assert.Equal(t, 7, document.ProviderID)
+	assert.Len(t, document.Pages, 1)
 }
 
 func TestHTTPClient_AddDocument(t *testing.T) {
